@@ -1,0 +1,13 @@
+[package]
+name = "sandbox-framework"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.98"
+autotests = false
+
+[[test]]
+name = "framework"
+path = "tests/main.rs"
+
+[dev-dependencies]
+tokio = { version = "1.54.1", features = ["macros", "rt"] }
