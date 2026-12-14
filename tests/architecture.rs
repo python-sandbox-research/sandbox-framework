@@ -8,15 +8,27 @@ fn framework_compiles_without_worker_api_database_or_broker_dependencies() {
     let temporary = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("framework-core-{}", std::process::id()));
     fs::create_dir_all(&temporary).unwrap();
-    let output = Command::new("rustc")
-        .args([
-            "--edition=2024",
-            "--crate-type=lib",
-            "--crate-name=framework_core",
-        ])
-        .arg(root.join("src/lib.rs"))
-        .arg("--out-dir")
-        .arg(&temporary)
+    let source = root.join("src/lib.rs");
+    fs::write(
+        temporary.join("Cargo.toml"),
+        format!(
+            r#"
+[workspace]
+[package]
+name = "boundary_check"
+version = "0.0.0"
+edition = "2024"
+[lib]
+path = {source:?}
+[dependencies]
+uuid = "1"
+"#
+        ),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO"))
+        .current_dir(&temporary)
+        .args(["check", "--offline", "--target-dir", "target"])
         .output()
         .unwrap();
     fs::remove_dir_all(temporary).unwrap();

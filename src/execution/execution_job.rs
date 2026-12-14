@@ -1,6 +1,6 @@
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExecutionJob {
-    pub id: i64,
+    pub id: uuid::Uuid,
     pub session_id: String,
     pub step_number: i64,
     pub code: String,

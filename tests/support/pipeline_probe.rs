@@ -45,7 +45,7 @@ impl PipelineProbe {
         Self {
             events: Default::default(),
             job: ExecutionJob {
-                id: 1,
+                id: uuid::uuid!("b72c7f18-5c53-8d18-938a-e66fa7463cc0"),
                 session_id: "session".into(),
                 step_number: 1,
                 code: "opaque source kept unchanged".into(),
