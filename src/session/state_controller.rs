@@ -2,14 +2,13 @@ use crate::analysis::analysis_result::AnalysisResult;
 use crate::error::Error;
 use crate::execution::{execution_plan::ExecutionPlan, execution_result::ExecutionResult};
 use crate::files::{file_decision::FileDecision, file_request::FileRequest};
-use crate::port_future::PortFuture;
 use crate::session::session_controller::SessionController;
 use crate::session::{
     access_policy::AccessPolicy, session_context::SessionContext, session_state::SessionState,
     state_changes::StateChanges,
 };
 
-/// Canned plans and changes for the mock pipeline; no code or guest-result analysis.
+/// Returns configured plans and changes without inspecting guest output.
 #[derive(Default)]
 pub struct StateController {
     pub plan: ExecutionPlan,
@@ -17,27 +16,16 @@ pub struct StateController {
 }
 
 impl SessionController for StateController {
-    fn prepare(
-        &self,
-        _: &SessionContext,
-        analysis: &AnalysisResult,
-    ) -> Result<ExecutionPlan, Error> {
-        println!(
-            "Mock preparation: inputs={} writes={} files={}",
-            analysis.inputs.len(),
-            analysis.writes.len(),
-            analysis.files.len()
-        );
+    fn prepare(&self, _: &SessionContext, _: &AnalysisResult) -> Result<ExecutionPlan, Error> {
         Ok(self.plan.clone())
     }
 
-    fn authorize_file<'a>(
-        &'a self,
-        _: &'a AccessPolicy,
-        _: &'a FileRequest,
-    ) -> PortFuture<'a, Result<FileDecision, Error>> {
-        // The mock never opens host files or grants access.
-        Box::pin(async { Ok(FileDecision::Denied) })
+    async fn authorize_file(
+        &self,
+        _: &AccessPolicy,
+        _: &FileRequest,
+    ) -> Result<FileDecision, Error> {
+        Ok(FileDecision::Denied)
     }
 
     fn validate_result(
@@ -46,7 +34,6 @@ impl SessionController for StateController {
         _: &ExecutionPlan,
         _: &ExecutionResult,
     ) -> Result<StateChanges, Error> {
-        println!("Mock result validation");
         Ok(self.changes.clone())
     }
 
