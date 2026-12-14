@@ -3,7 +3,6 @@ use crate::analysis::analyzer::Analyzer;
 use crate::code::source_code::SourceCode;
 use crate::error::Error;
 
-/// Returns a configured result; source-code analysis is not implemented yet.
 #[derive(Default)]
 pub struct CodeAnalyzer {
     pub analysis: AnalysisResult,

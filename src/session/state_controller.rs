@@ -8,7 +8,6 @@ use crate::session::{
     state_changes::StateChanges,
 };
 
-/// Returns configured plans and changes without inspecting guest output.
 #[derive(Default)]
 pub struct StateController {
     pub plan: ExecutionPlan,
