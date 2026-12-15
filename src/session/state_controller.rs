@@ -2,38 +2,81 @@ use crate::analysis::analysis_result::AnalysisResult;
 use crate::error::Error;
 use crate::execution::{execution_plan::ExecutionPlan, execution_result::ExecutionResult};
 use crate::files::{file_decision::FileDecision, file_request::FileRequest};
-use crate::session::session_controller::SessionController;
 use crate::session::{
-    access_policy::AccessPolicy, session_context::SessionContext, session_state::SessionState,
+    access_policy::AccessPolicy, data_access::DataAccess, session_context::SessionContext,
+    session_controller::SessionController, session_state::SessionState,
     state_changes::StateChanges,
 };
 
 #[derive(Default)]
-pub struct StateController {
-    pub plan: ExecutionPlan,
-    pub changes: StateChanges,
-}
+pub struct StateController;
 
 impl SessionController for StateController {
-    fn prepare(&self, _: &SessionContext, _: &AnalysisResult) -> Result<ExecutionPlan, Error> {
-        Ok(self.plan.clone())
+    fn prepare(
+        &self,
+        session: &SessionContext,
+        analysis: &AnalysisResult,
+    ) -> Result<ExecutionPlan, Error> {
+        let mut plan = ExecutionPlan::default();
+        for input in &analysis.inputs {
+            if let DataAccess::Variable(name) = input
+                && session.permissions.read.contains(input)
+                && let Some(value) = session.state.get(name)
+            {
+                plan.policy.read.push(input.clone());
+                plan.projection.insert(name.clone(), value.clone());
+            }
+        }
+        plan.policy.write = analysis
+            .writes
+            .iter()
+            .filter(|access| {
+                matches!(access, DataAccess::Variable(_))
+                    && session.permissions.write.contains(access)
+            })
+            .cloned()
+            .collect();
+        plan.policy.files = analysis
+            .files
+            .iter()
+            .filter(|file| session.permissions.files.contains(file))
+            .cloned()
+            .collect();
+        Ok(plan)
     }
 
     async fn authorize_file(
         &self,
-        _: &AccessPolicy,
-        _: &FileRequest,
+        policy: &AccessPolicy,
+        request: &FileRequest,
     ) -> Result<FileDecision, Error> {
-        Ok(FileDecision::Denied)
+        Ok(if policy.files.contains(request) {
+            FileDecision::Allowed
+        } else {
+            FileDecision::Denied
+        })
     }
 
     fn validate_result(
         &self,
-        _: &SessionContext,
-        _: &ExecutionPlan,
-        _: &ExecutionResult,
+        session: &SessionContext,
+        plan: &ExecutionPlan,
+        result: &ExecutionResult,
     ) -> Result<StateChanges, Error> {
-        Ok(self.changes.clone())
+        let mut changes = StateChanges::default();
+        for (name, value) in &result.projection {
+            if plan.projection.get(name) == Some(value) {
+                continue;
+            }
+            let variable = DataAccess::Variable(name.clone());
+            if !plan.policy.write.contains(&variable)
+                || !session.permissions.write.contains(&variable)
+            {
+                return Err("Result contains an unauthorized write".into());
+            }
+            changes.updates.insert(name.clone(), value.clone());
+        }
+        Ok(changes)
     }
 
     fn apply_changes(

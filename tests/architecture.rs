@@ -20,6 +20,8 @@ version = "0.0.0"
 edition = "2024"
 [lib]
 path = {source:?}
+[features]
+serde = []
 [dependencies]
 uuid = "1"
 "#
