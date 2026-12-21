@@ -1,5 +1,4 @@
-use crate::support::{phase::Phase, pipeline_probe::PipelineProbe};
-use sandbox_framework::Sandbox;
+use crate::support::{phase::Phase, pipeline_probe::pipeline_probe};
 
 #[tokio::test]
 async fn failures_stop_the_pipeline_and_propagate_to_the_caller() {
@@ -14,8 +13,8 @@ async fn failures_stop_the_pipeline_and_propagate_to_the_caller() {
         Phase::Save,
     ];
     for (index, phase) in stages.iter().enumerate() {
-        let probe = PipelineProbe::new(Some(*phase));
-        let sandbox = Sandbox::new(&probe, &probe, &probe);
+        let probe = pipeline_probe(Some(*phase));
+        let sandbox = sandbox_framework::sandbox(&probe, &probe, &probe);
         assert!(sandbox.execute(&mut &probe, &probe.job).await.is_err());
         assert_eq!(*probe.events.lock().unwrap(), stages[..=index]);
     }

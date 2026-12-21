@@ -6,4 +6,4 @@ pub mod files;
 mod sandbox;
 pub mod session;
 
-pub use sandbox::Sandbox;
+pub use sandbox::{Sandbox, sandbox};

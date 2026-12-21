@@ -28,61 +28,61 @@ pub struct PipelineProbe {
     pub failure: Option<Phase>,
 }
 
-impl PipelineProbe {
-    pub fn new(failure: Option<Phase>) -> Self {
-        let session = SessionContext {
-            state: [
-                ("price".into(), b"10".to_vec()),
-                ("secret".into(), b"hidden".to_vec()),
+pub fn pipeline_probe(failure: Option<Phase>) -> PipelineProbe {
+    let session = SessionContext {
+        state: [
+            ("price".into(), b"10".to_vec()),
+            ("secret".into(), b"hidden".to_vec()),
+        ]
+        .into(),
+        permissions: AccessPolicy {
+            read: vec![DataAccess::Variable("price".into())],
+            write: vec![DataAccess::Variable("price".into())],
+            files: vec![],
+        },
+    };
+    PipelineProbe {
+        events: Default::default(),
+        job: ExecutionJob {
+            id: uuid::Uuid::from_u128(1),
+            session_id: "session".into(),
+            step_number: 1,
+            code: SourceCode {
+                language: "python".into(),
+                version: "3.13".into(),
+                text: "price += 1".into(),
+            },
+        },
+        analysis: AnalysisResult {
+            inputs: vec![DataAccess::Variable("price".into())],
+            writes: vec![DataAccess::Variable("price".into())],
+            files: vec![FileRequest {
+                path: "/reports/computed.csv".into(),
+                mode: FileMode::Read,
+            }],
+        },
+        plan: ExecutionPlan {
+            policy: session.permissions.clone(),
+            projection: [("price".into(), b"10".to_vec())].into(),
+        },
+        result: ExecutionResult {
+            projection: [
+                ("price".into(), b"11".to_vec()),
+                ("secret".into(), b"untrusted overwrite".to_vec()),
             ]
             .into(),
-            permissions: AccessPolicy {
-                read: vec![DataAccess::Variable("price".into())],
-                write: vec![DataAccess::Variable("price".into())],
-                files: vec![],
-            },
-        };
-        Self {
-            events: Default::default(),
-            job: ExecutionJob {
-                id: uuid::Uuid::from_u128(1),
-                session_id: "session".into(),
-                step_number: 1,
-                code: SourceCode {
-                    language: "python".into(),
-                    version: "3.13".into(),
-                    text: "price += 1".into(),
-                },
-            },
-            analysis: AnalysisResult {
-                inputs: vec![DataAccess::Variable("price".into())],
-                writes: vec![DataAccess::Variable("price".into())],
-                files: vec![FileRequest {
-                    path: "/reports/computed.csv".into(),
-                    mode: FileMode::Read,
-                }],
-            },
-            plan: ExecutionPlan {
-                policy: session.permissions.clone(),
-                projection: [("price".into(), b"10".to_vec())].into(),
-            },
-            result: ExecutionResult {
-                projection: [
-                    ("price".into(), b"11".to_vec()),
-                    ("secret".into(), b"untrusted overwrite".to_vec()),
-                ]
-                .into(),
-                ..Default::default()
-            },
-            changes: StateChanges {
-                updates: [("price".into(), b"11".to_vec())].into(),
-                removed: vec![],
-            },
-            session,
-            failure,
-        }
+            ..Default::default()
+        },
+        changes: StateChanges {
+            updates: [("price".into(), b"11".to_vec())].into(),
+            removed: vec![],
+        },
+        session,
+        failure,
     }
+}
 
+impl PipelineProbe {
     fn enter(&self, phase: Phase) -> Result<(), Error> {
         self.events.lock().unwrap().push(phase);
         if self.failure == Some(phase) {

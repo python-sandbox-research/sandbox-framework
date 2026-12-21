@@ -1,10 +1,9 @@
-use crate::support::{phase::Phase, pipeline_probe::PipelineProbe};
-use sandbox_framework::Sandbox;
+use crate::support::{phase::Phase, pipeline_probe::pipeline_probe};
 
 #[tokio::test]
 async fn a_denied_file_request_does_not_prevent_a_valid_session_update() {
-    let probe = PipelineProbe::new(None);
-    let sandbox = Sandbox::new(&probe, &probe, &probe);
+    let probe = pipeline_probe(None);
+    let sandbox = sandbox_framework::sandbox(&probe, &probe, &probe);
     let result = sandbox.execute(&mut &probe, &probe.job).await.unwrap();
     assert_eq!(result, probe.result);
     assert_eq!(

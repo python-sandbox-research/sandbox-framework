@@ -13,15 +13,15 @@ pub struct Sandbox<A, C, E> {
     executor: E,
 }
 
-impl<A: Analyzer, C: SessionController, E: Executor> Sandbox<A, C, E> {
-    pub fn new(analyzer: A, controller: C, executor: E) -> Self {
-        Self {
-            analyzer,
-            controller,
-            executor,
-        }
+pub fn sandbox<A, C, E>(analyzer: A, controller: C, executor: E) -> Sandbox<A, C, E> {
+    Sandbox {
+        analyzer,
+        controller,
+        executor,
     }
+}
 
+impl<A: Analyzer, C: SessionController, E: Executor> Sandbox<A, C, E> {
     pub async fn execute(
         &self,
         sessions: &mut impl SessionRepository,
