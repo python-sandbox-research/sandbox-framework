@@ -4,9 +4,20 @@ from typing import Literal
 from uuid import UUID, uuid4
 
 from . import _native
+from ._native import IncompleteAnalysisError as IncompleteAnalysisError
 
 FileRequest = tuple[str, Literal["read", "write", "read_write"]]
 SessionState = dict[str, bytes]
+GapKind = Literal[
+    "unsupported_syntax",
+    "native_import",
+    "native_call",
+    "missing_source",
+    "dynamic_key",
+    "unresolved_call",
+    "budget_exceeded",
+]
+ValueType = Literal["none", "bool", "integer", "float", "string", "bytes", "dictionary"]
 
 
 @dataclass(frozen=True)
@@ -27,10 +38,43 @@ class AccessPolicy:
 
 
 @dataclass(frozen=True)
+class Diagnostic:
+    """Source location uses a half-open range of UTF-8 byte offsets."""
+
+    message: str
+    module: str | None = None
+    span: tuple[int, int] | None = None
+    call_chain: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class AnalysisGap:
+    kind: GapKind
+    diagnostic: Diagnostic
+
+
+@dataclass(frozen=True)
+class Requirement:
+    """A session variable precondition. Only value_type takes an expected type."""
+
+    kind: Literal["binding", "value_type", "exportable"]
+    target: str
+    expected: ValueType | None = None
+
+
+@dataclass(frozen=True)
 class AnalysisResult:
     inputs: tuple[str, ...] = ()
     writes: tuple[str, ...] = ()
     files: tuple[FileRequest, ...] = ()
+    runtime_id: str | None = None
+    requirements: tuple[Requirement, ...] = ()
+    gaps: tuple[AnalysisGap, ...] = ()
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+    @property
+    def is_complete(self) -> bool:
+        return not self.gaps
 
 
 @dataclass
@@ -72,7 +116,8 @@ def execute(
             raise TypeError("executor must return ExecutionResult")
         return result
 
-    saved = _native.execute(job, run, context, analysis or AnalysisResult())
+    report = analysis if analysis is not None else AnalysisResult()
+    saved = _native.execute(job, run, context, report)
     if saved is not None:
         context.state = saved
     return result

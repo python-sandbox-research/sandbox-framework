@@ -60,6 +60,7 @@ pub fn pipeline_probe(failure: Option<Phase>) -> PipelineProbe {
                 path: "/reports/computed.csv".into(),
                 mode: FileMode::Read,
             }],
+            ..Default::default()
         },
         plan: ExecutionPlan {
             policy: session.permissions.clone(),

@@ -1,4 +1,5 @@
 use crate::analysis::analysis_result::AnalysisResult;
+use crate::analysis::requirement::Requirement;
 use crate::error::Error;
 use crate::execution::{execution_plan::ExecutionPlan, execution_result::ExecutionResult};
 use crate::files::{file_decision::FileDecision, file_request::FileRequest};
@@ -11,12 +12,47 @@ use crate::session::{
 #[derive(Default)]
 pub struct StateController;
 
+fn verify_requirements(session: &SessionContext, analysis: &AnalysisResult) -> Result<(), Error> {
+    if analysis.runtime_id.is_some() {
+        return Err("StateController cannot verify the runtime build".into());
+    }
+    for requirement in &analysis.requirements {
+        match requirement {
+            Requirement::Binding(name) => {
+                let access = DataAccess::Variable(name.clone());
+                if !session.permissions.read.contains(&access) || !session.state.contains_key(name)
+                {
+                    return Err(format!("Required binding {name:?} is unavailable").into());
+                }
+            }
+            // Session values are opaque bytes until the typed codec is available.
+            Requirement::ValueType { target, expected } => {
+                return Err(format!("Cannot verify type {expected:?} for {target:?}").into());
+            }
+            Requirement::Exportable(name) => {
+                return Err(format!("Cannot verify export of {name:?}").into());
+            }
+        }
+    }
+    Ok(())
+}
+
 impl SessionController for StateController {
     fn prepare(
         &self,
         session: &SessionContext,
         analysis: &AnalysisResult,
     ) -> Result<ExecutionPlan, Error> {
+        analysis.ensure_complete()?;
+        verify_requirements(session, analysis)?;
+        if analysis
+            .inputs
+            .iter()
+            .chain(&analysis.writes)
+            .any(|access| matches!(access, DataAccess::DictionaryKey { .. }))
+        {
+            return Err("StateController does not support dictionary key projections".into());
+        }
         let mut plan = ExecutionPlan::default();
         for input in &analysis.inputs {
             if let DataAccess::Variable(name) = input
@@ -30,10 +66,7 @@ impl SessionController for StateController {
         plan.policy.write = analysis
             .writes
             .iter()
-            .filter(|access| {
-                matches!(access, DataAccess::Variable(_))
-                    && session.permissions.write.contains(access)
-            })
+            .filter(|access| session.permissions.write.contains(access))
             .cloned()
             .collect();
         plan.policy.files = analysis

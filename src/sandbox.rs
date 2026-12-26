@@ -29,6 +29,7 @@ impl<A: Analyzer, C: SessionController, E: Executor> Sandbox<A, C, E> {
     ) -> Result<ExecutionResult, Error> {
         let mut session = sessions.load(&job.session_id).await?.unwrap_or_default();
         let analysis = self.analyzer.analyze(&job.code).await?;
+        analysis.ensure_complete()?;
         let plan = self.controller.prepare(&session, &analysis)?;
         let result = self.executor.execute(job, &plan, &self.controller).await?;
         if result.exit_code != 0 {

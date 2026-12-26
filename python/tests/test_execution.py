@@ -2,9 +2,13 @@ import unittest
 
 from sandbox_framework import (
     AccessPolicy,
+    AnalysisGap,
     AnalysisResult,
+    Diagnostic,
     ExecutionJob,
     ExecutionResult,
+    IncompleteAnalysisError,
+    Requirement,
     SessionContext,
     execute,
 )
@@ -26,9 +30,7 @@ class ExecutionTests(unittest.TestCase):
         )
 
     def run_job(self, executor):
-        return execute(
-            self.job, executor, session=self.session, analysis=self.analysis
-        )
+        return execute(self.job, executor, session=self.session, analysis=self.analysis)
 
     def test_executor_receives_filtered_plan_and_saves_changes(self):
         def executor(job, plan):
@@ -41,6 +43,55 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.session.state["total"], b"42")
         self.assertEqual(self.session.state["secret"], b"hidden")
 
+    def test_incomplete_report_stops_before_execution(self):
+        before = self.session.state.copy()
+        reason = Diagnostic("opaque call", "orders", (8, 13), ("cost",))
+        self.analysis = AnalysisResult(
+            inputs=("price",),
+            writes=("total",),
+            gaps=(AnalysisGap("native_call", reason),),
+        )
+        self.assertFalse(self.analysis.is_complete)
+        with self.assertRaisesRegex(IncompleteAnalysisError, "opaque call"):
+            self.run_job(lambda job, plan: self.fail("unexpected execution"))
+        self.assertEqual(self.session.state, before)
+
+    def test_diagnostics_do_not_block_a_satisfied_requirement(self):
+        self.analysis = AnalysisResult(
+            inputs=("price",),
+            requirements=(Requirement("binding", "price"),),
+            diagnostics=(Diagnostic("price read", span=(8, 13)),),
+        )
+        self.assertTrue(self.analysis.is_complete)
+        self.assertEqual(self.run_job(lambda job, plan: ExecutionResult()).exit_code, 0)
+
+    def test_unverified_preconditions_stop_before_execution(self):
+        reports = [
+            AnalysisResult(runtime_id="unknown-build"),
+            AnalysisResult(requirements=(Requirement("binding", "missing"),)),
+            AnalysisResult(
+                requirements=(Requirement("value_type", "price", "integer"),)
+            ),
+            AnalysisResult(requirements=(Requirement("exportable", "total"),)),
+        ]
+        for report in reports:
+            with self.subTest(report=report), self.assertRaises(PermissionError):
+                self.analysis = report
+                self.run_job(lambda job, plan: self.fail("unexpected execution"))
+
+    def test_invalid_analysis_metadata_is_rejected(self):
+        reports = [
+            AnalysisResult(gaps=(AnalysisGap("unknown", Diagnostic("bad gap")),)),
+            AnalysisResult(requirements=(Requirement("unknown", "price"),)),
+            AnalysisResult(requirements=(Requirement("binding", "price", "bool"),)),
+            AnalysisResult(requirements=(Requirement("value_type", "price", "bad"),)),
+            AnalysisResult(diagnostics=(Diagnostic("invalid range", span=(5, 2)),)),
+        ]
+        for report in reports:
+            with self.subTest(report=report), self.assertRaises(ValueError):
+                self.analysis = report
+                self.run_job(lambda job, plan: self.fail("unexpected execution"))
+
     def test_unauthorized_write_rejects_all_changes(self):
         result = ExecutionResult(projection={"total": b"0", "secret": b"changed"})
         with self.assertRaises(PermissionError):
@@ -49,7 +100,9 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.session.state["secret"], b"hidden")
 
     def test_failure_does_not_save_state(self):
-        failed = ExecutionResult(exit_code=7, stderr="error", projection={"total": b"0"})
+        failed = ExecutionResult(
+            exit_code=7, stderr="error", projection={"total": b"0"}
+        )
         self.assertEqual(self.run_job(lambda job, plan: failed), failed)
         self.assertNotIn("total", self.session.state)
 

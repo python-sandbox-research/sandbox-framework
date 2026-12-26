@@ -3,6 +3,7 @@ use crate::analysis::analyzer::Analyzer;
 use crate::code::source_code::SourceCode;
 use crate::error::Error;
 
+/// Test double that returns the supplied report for any source, including gaps.
 #[derive(Default)]
 pub struct CodeAnalyzer {
     pub analysis: AnalysisResult,
