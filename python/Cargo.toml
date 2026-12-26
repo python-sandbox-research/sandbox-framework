@@ -15,7 +15,7 @@ name = "_native"
 crate-type = ["cdylib"]
 
 [dependencies]
-sandbox-framework = { path = ".." }
+sandbox-framework = { path = "..", default-features = false }
 pyo3 = { version = "0.30", features = ["abi3-py310", "uuid"] }
 futures-executor = "0.3"
 uuid = "1"

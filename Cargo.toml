@@ -14,7 +14,14 @@ autotests = false
 name = "framework"
 path = "tests/main.rs"
 
+[features]
+default = ["python"]
+python = ["dep:ruff_python_ast", "dep:ruff_python_parser", "dep:ruff_text_size"]
+
 [dependencies]
+ruff_python_ast = { version = "0.0.23", optional = true }
+ruff_python_parser = { version = "0.0.23", features = ["stacker"], optional = true }
+ruff_text_size = { version = "0.0.23", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 uuid = "1.29.3"
 

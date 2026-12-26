@@ -21,6 +21,7 @@ edition = "2024"
 [lib]
 path = {source:?}
 [features]
+python = []
 serde = []
 [dependencies]
 uuid = "1"

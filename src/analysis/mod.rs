@@ -3,4 +3,6 @@ pub mod analysis_result;
 pub mod analyzer;
 pub mod code_analyzer;
 pub mod diagnostic;
+#[cfg(feature = "python")]
+pub mod python;
 pub mod requirement;
