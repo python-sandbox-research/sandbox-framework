@@ -8,8 +8,6 @@ use crate::session::{
 };
 
 pub trait SessionController: Send + Sync {
-    /// Verify the report's runtime and requirements against trusted state.
-    /// Reject unverifiable assumptions before authorizing any execution.
     fn prepare(
         &self,
         session: &SessionContext,

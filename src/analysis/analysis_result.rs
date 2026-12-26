@@ -3,19 +3,14 @@ use crate::files::file_request::FileRequest;
 use crate::session::data_access::DataAccess;
 use std::fmt;
 
-/// Possible effects and their preconditions, independent of session permissions.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AnalysisResult {
-    /// Exact runtime build when the analysis depends on one.
     pub runtime_id: Option<String>,
     pub requirements: Vec<Requirement>,
-    /// Previous values the step may read before overwriting them.
     pub inputs: Vec<DataAccess>,
     pub writes: Vec<DataAccess>,
     pub files: Vec<FileRequest>,
-    /// Any gap prevents automatic planning, even if some effects are known.
     pub gaps: Vec<AnalysisGap>,
-    /// Informational findings do not block planning.
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -34,7 +29,6 @@ impl AnalysisResult {
     }
 }
 
-/// Retains the partial report when a caller attempts to execute it.
 #[derive(Debug)]
 pub struct IncompleteAnalysis {
     pub report: Box<AnalysisResult>,

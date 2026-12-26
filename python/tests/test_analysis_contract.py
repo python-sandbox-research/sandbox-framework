@@ -1,13 +1,9 @@
-"""Check expected reports against CPython on a small, fixed set of examples."""
-
 import unittest
 
 from sandbox_framework import AnalysisResult
 
 
 class ObservedBindings(dict):
-    """Track reads of the initial state and assignments at module scope."""
-
     def __init__(self, **state):
         super().__init__(state)
         self.inputs = set()
@@ -44,7 +40,7 @@ class AnalysisContractTests(unittest.TestCase):
                 inputs, writes = set(), set()
                 for flag in (False, True):
                     bindings = ObservedBindings(x=1, y=2, flag=flag)
-                    exec(source, {}, bindings)  # noqa: S102 - fixed test literals only
+                    exec(source, {}, bindings)  # noqa: S102
                     inputs.update(bindings.inputs)
                     writes.update(bindings.writes)
                 self.assertCountEqual(expected.inputs, inputs)

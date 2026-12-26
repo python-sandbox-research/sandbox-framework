@@ -1,6 +1,5 @@
 use super::diagnostic::Diagnostic;
 
-/// A reachable effect the analyzer could not account for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AnalysisGap {
     pub kind: GapKind,

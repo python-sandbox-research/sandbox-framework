@@ -39,8 +39,6 @@ class AccessPolicy:
 
 @dataclass(frozen=True)
 class Diagnostic:
-    """Source location uses a half-open range of UTF-8 byte offsets."""
-
     message: str
     module: str | None = None
     span: tuple[int, int] | None = None
@@ -55,8 +53,6 @@ class AnalysisGap:
 
 @dataclass(frozen=True)
 class Requirement:
-    """A session variable precondition. Only value_type takes an expected type."""
-
     kind: Literal["binding", "value_type", "exportable"]
     target: str
     expected: ValueType | None = None

@@ -25,7 +25,6 @@ fn verify_requirements(session: &SessionContext, analysis: &AnalysisResult) -> R
                     return Err(format!("Required binding {name:?} is unavailable").into());
                 }
             }
-            // Session values are opaque bytes until the typed codec is available.
             Requirement::ValueType { target, expected } => {
                 return Err(format!("Cannot verify type {expected:?} for {target:?}").into());
             }
