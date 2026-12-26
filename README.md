@@ -8,7 +8,25 @@ The executor is responsible for process isolation and file access enforcement. U
 
 Add the crate with `cargo add sandbox-framework`. Enable the optional `serde` feature to serialize access policies.
 
-Use `sandbox_framework::sandbox(analyzer, controller, executor)` to build a pipeline. Call `execute(&mut sessions, &job).await` with your session repository and execution job. The included `CodeAnalyzer` returns the analysis you provide. Implement `Analyzer` to inspect source code dynamically.
+Use `sandbox_framework::sandbox(analyzer, controller, executor)` to build a pipeline. Call `execute(&mut sessions, &job).await` with your session repository and execution job. The included `CodeAnalyzer` is a test double. It returns the supplied report for any source. Implement `Analyzer` to inspect source code.
+
+## Analysis contract
+
+`AnalysisResult` describes possible effects before the controller checks permissions.
+In Rust, add `..Default::default()` to existing report literals to initialize the new fields.
+
+| Field | Meaning |
+|---|---|
+| `inputs` | Previous values that some execution path may read before replacing them |
+| `writes`, `files` | Possible changes and file requests |
+| `requirements` | Assumptions about existing bindings, types or exportable values |
+| `runtime_id` | Optional build identifier for runtime-specific reports |
+| `diagnostics` | Informational findings with an optional module, UTF-8 byte range and call chain |
+| `gaps` | Reachable operations the analyzer could not cover, each with a reason and diagnostic |
+
+An analyzer can return a partial report for inspection. Any gap stops `Sandbox::execute` before planning, execution or saving. Rust callers can downcast the error to `analysis::analysis_result::IncompleteAnalysis` and inspect its `report`. The Python binding raises `IncompleteAnalysisError`, a subclass of `PermissionError`. Diagnostics alone do not block planning.
+
+A complete report still needs a controller that can verify its assumptions. The built-in `StateController` checks that a required binding exists and is readable. This check alone does not copy the value into the projection. The controller rejects pinned builds, type or export checks and dictionary-key access because it currently handles only opaque, whole-variable values. Custom controllers must verify all requirements they receive.
 
 ## Python
 
