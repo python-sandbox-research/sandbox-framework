@@ -1,3 +1,9 @@
 /target/
 /.idea/
 .DS_Store
+/python/target/
+/dist/
+/.venv/
+__pycache__/
+*.so
+*.pyd

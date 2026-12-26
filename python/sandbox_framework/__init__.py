@@ -1,0 +1,78 @@
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Literal
+from uuid import UUID, uuid4
+
+from . import _native
+
+FileRequest = tuple[str, Literal["read", "write", "read_write"]]
+SessionState = dict[str, bytes]
+
+
+@dataclass(frozen=True)
+class ExecutionJob:
+    code: str
+    language: str
+    version: str
+    session_id: str
+    step_number: int = 1
+    id: UUID = field(default_factory=uuid4)
+
+
+@dataclass(frozen=True)
+class AccessPolicy:
+    read: tuple[str, ...] = ()
+    write: tuple[str, ...] = ()
+    files: tuple[FileRequest, ...] = ()
+
+
+@dataclass(frozen=True)
+class AnalysisResult:
+    inputs: tuple[str, ...] = ()
+    writes: tuple[str, ...] = ()
+    files: tuple[FileRequest, ...] = ()
+
+
+@dataclass
+class SessionContext:
+    state: SessionState = field(default_factory=dict)
+    permissions: AccessPolicy = field(default_factory=AccessPolicy)
+
+
+@dataclass(frozen=True)
+class ExecutionPlan:
+    projection: SessionState
+    policy: AccessPolicy
+
+
+@dataclass
+class ExecutionResult:
+    stdout: str = ""
+    stderr: str = ""
+    exit_code: int = 0
+    projection: SessionState = field(default_factory=dict)
+    retained_keys: dict[str, int] = field(default_factory=dict)
+
+
+def execute(
+    job: ExecutionJob,
+    executor: Callable[[ExecutionJob, ExecutionPlan], ExecutionResult],
+    *,
+    session: SessionContext | None = None,
+    analysis: AnalysisResult | None = None,
+) -> ExecutionResult:
+    context = session if session is not None else SessionContext()
+    result: ExecutionResult
+
+    def run(projection, read, write, files):
+        nonlocal result
+        policy = AccessPolicy(tuple(read), tuple(write), tuple(files))
+        result = executor(job, ExecutionPlan(projection, policy))
+        if not isinstance(result, ExecutionResult):
+            raise TypeError("executor must return ExecutionResult")
+        return result
+
+    saved = _native.execute(job, run, context, analysis or AnalysisResult())
+    if saved is not None:
+        context.state = saved
+    return result

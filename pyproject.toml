@@ -1,0 +1,22 @@
+[build-system]
+requires = ["maturin>=1.12,<2"]
+build-backend = "maturin"
+
+[project]
+name = "sandbox-framework"
+dynamic = ["version"]
+description = "Python bindings for the Rust sandbox execution and session framework"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+Repository = "https://github.com/python-sandbox-research/sandbox-framework"
+
+[tool.maturin]
+manifest-path = "python/Cargo.toml"
+python-source = "python"
+module-name = "sandbox_framework._native"
+locked = true
+include = [{ path = "rust-toolchain.toml", format = "sdist" }]

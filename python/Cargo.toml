@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "sandbox-framework-python"
+version = "0.1.0"
+description = "Python bindings for the Rust sandbox execution and session framework"
+repository = "https://github.com/python-sandbox-research/sandbox-framework"
+edition = "2024"
+rust-version = "1.98"
+publish = false
+license = "MIT"
+
+[lib]
+name = "_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+sandbox-framework = { path = ".." }
+pyo3 = { version = "0.30", features = ["abi3-py310", "uuid"] }
+futures-executor = "0.3"
+uuid = "1"

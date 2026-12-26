@@ -1,0 +1,70 @@
+import unittest
+
+from sandbox_framework import (
+    AccessPolicy,
+    AnalysisResult,
+    ExecutionJob,
+    ExecutionResult,
+    SessionContext,
+    execute,
+)
+
+
+class ExecutionTests(unittest.TestCase):
+    def setUp(self):
+        self.job = ExecutionJob("total = price * 2", "python", "3.13", "orders")
+        self.session = SessionContext(
+            state={"price": b"21", "secret": b"hidden"},
+            permissions=AccessPolicy(
+                read=("price",), write=("total",), files=(("items", "read"),)
+            ),
+        )
+        self.analysis = AnalysisResult(
+            inputs=("price", "secret"),
+            writes=("total", "secret"),
+            files=(("items", "read"), ("items", "write")),
+        )
+
+    def run_job(self, executor):
+        return execute(
+            self.job, executor, session=self.session, analysis=self.analysis
+        )
+
+    def test_executor_receives_filtered_plan_and_saves_changes(self):
+        def executor(job, plan):
+            self.assertEqual(job, self.job)
+            self.assertEqual(plan.projection, {"price": b"21"})
+            self.assertEqual(plan.policy, self.session.permissions)
+            return ExecutionResult(stdout="42\n", projection={"total": b"42"})
+
+        self.assertEqual(self.run_job(executor).stdout, "42\n")
+        self.assertEqual(self.session.state["total"], b"42")
+        self.assertEqual(self.session.state["secret"], b"hidden")
+
+    def test_unauthorized_write_rejects_all_changes(self):
+        result = ExecutionResult(projection={"total": b"0", "secret": b"changed"})
+        with self.assertRaises(PermissionError):
+            self.run_job(lambda job, plan: result)
+        self.assertNotIn("total", self.session.state)
+        self.assertEqual(self.session.state["secret"], b"hidden")
+
+    def test_failure_does_not_save_state(self):
+        failed = ExecutionResult(exit_code=7, stderr="error", projection={"total": b"0"})
+        self.assertEqual(self.run_job(lambda job, plan: failed), failed)
+        self.assertNotIn("total", self.session.state)
+
+    def test_python_exception_propagates(self):
+        def executor(job, plan):
+            raise TimeoutError("executor timeout")
+
+        with self.assertRaisesRegex(TimeoutError, "executor timeout"):
+            self.run_job(executor)
+
+    def test_invalid_return_type_is_rejected(self):
+        with self.assertRaisesRegex(TypeError, "ExecutionResult"):
+            execute(self.job, lambda job, plan: 42)
+
+    def test_invalid_file_mode_is_rejected_before_execution(self):
+        self.analysis = AnalysisResult(files=(("items", "invalid"),))
+        with self.assertRaisesRegex(ValueError, "Invalid file mode"):
+            self.run_job(lambda job, plan: self.fail("unexpected execution"))
