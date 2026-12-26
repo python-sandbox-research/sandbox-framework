@@ -4,8 +4,7 @@ version = "0.1.0"
 description = "Plan code execution and validate session changes with pluggable analyzers and executors"
 license = "MIT"
 repository = "https://github.com/python-sandbox-research/sandbox-framework"
-readme = "README.md"
-include = ["src/**", "tests/**", "README.md", "LICENSE", "Cargo.toml", "Cargo.lock"]
+include = ["src/**", "tests/**", "LICENSE", "Cargo.toml", "Cargo.lock"]
 edition = "2024"
 rust-version = "1.98"
 autotests = false
@@ -14,7 +13,14 @@ autotests = false
 name = "framework"
 path = "tests/main.rs"
 
+[features]
+default = ["python"]
+python = ["dep:ruff_python_ast", "dep:ruff_python_parser", "dep:ruff_text_size"]
+
 [dependencies]
+ruff_python_ast = { version = "0.0.23", optional = true }
+ruff_python_parser = { version = "0.0.23", features = ["stacker"], optional = true }
+ruff_text_size = { version = "0.0.23", optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
 uuid = "1.29.3"
 
