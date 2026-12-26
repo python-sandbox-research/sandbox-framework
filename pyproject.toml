@@ -6,10 +6,13 @@ build-backend = "maturin"
 name = "sandbox-framework"
 dynamic = ["version"]
 description = "Python bindings for the Rust sandbox execution and session framework"
-readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
+
+[project.readme]
+text = "Use `sandbox_framework.execute` to run a job with your executor and validate session changes. Your executor must enforce process isolation and file access."
+content-type = "text/markdown"
 
 [project.urls]
 Repository = "https://github.com/python-sandbox-research/sandbox-framework"
