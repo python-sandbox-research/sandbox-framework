@@ -4,24 +4,33 @@ version = "0.1.0"
 description = "Plan code execution and validate session changes with pluggable analyzers and executors"
 license = "MIT"
 repository = "https://github.com/python-sandbox-research/sandbox-framework"
-include = ["src/**", "tests/**", "LICENSE", "Cargo.toml", "Cargo.lock"]
+include = ["src/**", "LICENSE", "Cargo.toml", "Cargo.lock"]
 edition = "2024"
 rust-version = "1.98"
-autotests = false
-
-[[test]]
-name = "framework"
-path = "tests/main.rs"
 
 [features]
 default = ["python"]
-python = ["dep:ruff_python_ast", "dep:ruff_python_parser", "dep:ruff_text_size"]
+python = [
+    "dep:ruff_db",
+    "dep:ruff_python_ast",
+    "dep:ruff_python_parser",
+    "dep:ruff_text_size",
+    "dep:salsa",
+    "dep:ty_module_resolver",
+    "dep:ty_python_core",
+    "dep:ty_vendored",
+]
 
 [dependencies]
-ruff_python_ast = { version = "0.0.23", optional = true }
-ruff_python_parser = { version = "0.0.23", features = ["stacker"], optional = true }
-ruff_text_size = { version = "0.0.23", optional = true }
+ruff_db = { version = "0.0.25", default-features = false, optional = true }
+ruff_python_ast = { version = "0.0.25", optional = true }
+ruff_python_parser = { version = "0.0.25", features = ["stacker"], optional = true }
+ruff_text_size = { version = "0.0.25", optional = true }
+salsa = { version = "0.29.0", default-features = false, features = ["macros"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }
+ty_module_resolver = { version = "0.0.25", optional = true }
+ty_python_core = { version = "0.0.25", optional = true }
+ty_vendored = { version = "0.0.25", optional = true }
 uuid = "1.29.3"
 
 [dev-dependencies]

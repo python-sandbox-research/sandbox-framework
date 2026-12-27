@@ -1,11 +1,14 @@
+mod value_type;
+
 use crate::session::{files, variables};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use sandbox_framework::analysis::analysis_gap::{AnalysisGap, GapKind};
 use sandbox_framework::analysis::analysis_result::AnalysisResult;
 use sandbox_framework::analysis::diagnostic::Diagnostic;
-use sandbox_framework::analysis::requirement::{Requirement, ValueType};
+use sandbox_framework::analysis::requirement::Requirement;
 use sandbox_framework::session::data_access::DataAccess;
+use value_type::parse_value_type;
 
 #[derive(FromPyObject)]
 pub struct Analysis {
@@ -65,22 +68,10 @@ fn requirement(item: PyRequirement) -> PyResult<Requirement> {
     match (item.kind.as_str(), item.expected.as_deref()) {
         ("binding", None) => Ok(Requirement::Binding(item.target)),
         ("exportable", None) => Ok(Requirement::Exportable(item.target)),
-        ("value_type", Some(name)) => {
-            let expected = match name {
-                "none" => ValueType::None,
-                "bool" => ValueType::Bool,
-                "integer" => ValueType::Integer,
-                "float" => ValueType::Float,
-                "string" => ValueType::String,
-                "bytes" => ValueType::Bytes,
-                "dictionary" => ValueType::Dictionary,
-                _ => return Err(PyValueError::new_err(format!("Invalid value type {name}"))),
-            };
-            Ok(Requirement::ValueType {
-                target: DataAccess::Variable(item.target),
-                expected,
-            })
-        }
+        ("value_type", Some(name)) => Ok(Requirement::ValueType {
+            target: DataAccess::Variable(item.target),
+            expected: parse_value_type(name)?,
+        }),
         (kind, expected) => Err(PyValueError::new_err(format!(
             "Invalid requirement {kind} with expected type {expected:?}"
         ))),

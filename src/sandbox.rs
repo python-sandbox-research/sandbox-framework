@@ -1,3 +1,5 @@
+mod create;
+
 use crate::analysis::analyzer::Analyzer;
 use crate::error::Error;
 use crate::execution::{
@@ -6,19 +8,12 @@ use crate::execution::{
 use crate::session::{
     session_controller::SessionController, session_repository::SessionRepository,
 };
+pub use create::sandbox;
 
 pub struct Sandbox<A, C, E> {
     analyzer: A,
     controller: C,
     executor: E,
-}
-
-pub fn sandbox<A, C, E>(analyzer: A, controller: C, executor: E) -> Sandbox<A, C, E> {
-    Sandbox {
-        analyzer,
-        controller,
-        executor,
-    }
 }
 
 impl<A: Analyzer, C: SessionController, E: Executor> Sandbox<A, C, E> {
