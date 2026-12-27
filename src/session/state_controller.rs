@@ -1,5 +1,5 @@
+use super::verify_requirements::verify_requirements;
 use crate::analysis::analysis_result::AnalysisResult;
-use crate::analysis::requirement::Requirement;
 use crate::error::Error;
 use crate::execution::{execution_plan::ExecutionPlan, execution_result::ExecutionResult};
 use crate::files::{file_decision::FileDecision, file_request::FileRequest};
@@ -11,30 +11,6 @@ use crate::session::{
 
 #[derive(Default)]
 pub struct StateController;
-
-fn verify_requirements(session: &SessionContext, analysis: &AnalysisResult) -> Result<(), Error> {
-    if analysis.runtime_id.is_some() {
-        return Err("StateController cannot verify the runtime build".into());
-    }
-    for requirement in &analysis.requirements {
-        match requirement {
-            Requirement::Binding(name) => {
-                let access = DataAccess::Variable(name.clone());
-                if !session.permissions.read.contains(&access) || !session.state.contains_key(name)
-                {
-                    return Err(format!("Required binding {name:?} is unavailable").into());
-                }
-            }
-            Requirement::ValueType { target, expected } => {
-                return Err(format!("Cannot verify type {expected:?} for {target:?}").into());
-            }
-            Requirement::Exportable(name) => {
-                return Err(format!("Cannot verify export of {name:?}").into());
-            }
-        }
-    }
-    Ok(())
-}
 
 impl SessionController for StateController {
     fn prepare(
@@ -122,5 +98,185 @@ impl SessionController for StateController {
         }
         state.extend(changes.updates);
         Ok(state)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StateController;
+    use crate::analysis::analysis_gap::{AnalysisGap, GapKind};
+    use crate::analysis::analysis_result::{AnalysisResult, IncompleteAnalysis};
+    use crate::analysis::diagnostic::Diagnostic;
+    use crate::analysis::requirement::{Requirement, ValueType};
+    use crate::execution::execution_result::ExecutionResult;
+    use crate::files::{
+        file_decision::FileDecision, file_mode::FileMode, file_request::FileRequest,
+    };
+    use crate::session::access_policy::AccessPolicy;
+    use crate::session::data_access::DataAccess;
+    use crate::session::session_context::SessionContext;
+    use crate::session::session_controller::SessionController;
+
+    fn session() -> SessionContext {
+        SessionContext {
+            state: [
+                ("price".into(), b"10".to_vec()),
+                ("secret".into(), b"hidden".to_vec()),
+            ]
+            .into(),
+            permissions: AccessPolicy {
+                read: vec![DataAccess::Variable("price".into())],
+                write: vec![DataAccess::Variable("price".into())],
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn prepare_rejects_incomplete_analysis() {
+        let report = AnalysisResult {
+            gaps: vec![AnalysisGap {
+                kind: GapKind::BudgetExceeded,
+                diagnostic: Diagnostic::default(),
+            }],
+            ..Default::default()
+        };
+        let error = StateController.prepare(&session(), &report).unwrap_err();
+        assert!(error.is::<IncompleteAnalysis>());
+    }
+
+    #[test]
+    fn diagnostics_and_binding_checks_do_not_add_inputs() {
+        let session = session();
+        let report = AnalysisResult {
+            requirements: vec![Requirement::Binding("price".into())],
+            diagnostics: vec![Diagnostic {
+                message: "The old price is overwritten".into(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(report.is_complete());
+        let plan = StateController.prepare(&session, &report).unwrap();
+        assert!(plan.projection.is_empty());
+        assert!(plan.policy.read.is_empty());
+    }
+
+    #[test]
+    fn a_complete_report_can_still_have_unverified_requirements() {
+        let mut session = session();
+        session
+            .permissions
+            .read
+            .push(DataAccess::Variable("missing".into()));
+        for requirement in [
+            Requirement::Binding("missing".into()),
+            Requirement::Binding("secret".into()),
+            Requirement::ValueType {
+                target: DataAccess::Variable("price".into()),
+                expected: ValueType::Integer,
+            },
+            Requirement::Exportable("price".into()),
+        ] {
+            let report = AnalysisResult {
+                requirements: vec![requirement],
+                ..Default::default()
+            };
+            assert!(report.is_complete());
+            assert!(StateController.prepare(&session, &report).is_err());
+        }
+
+        let report = AnalysisResult {
+            runtime_id: Some("unverified-build".into()),
+            ..Default::default()
+        };
+        assert!(StateController.prepare(&session, &report).is_err());
+    }
+
+    #[test]
+    fn unsupported_key_access_cannot_silently_disappear_from_a_plan() {
+        let session = session();
+        let key = DataAccess::DictionaryKey {
+            variable: "order".into(),
+            key: "price".into(),
+        };
+        for report in [
+            AnalysisResult {
+                inputs: vec![key.clone()],
+                ..Default::default()
+            },
+            AnalysisResult {
+                writes: vec![key],
+                ..Default::default()
+            },
+        ] {
+            assert!(StateController.prepare(&session, &report).is_err());
+        }
+    }
+
+    #[test]
+    fn a_step_can_only_read_and_update_authorized_variables() {
+        let session = session();
+        let requested = vec![
+            DataAccess::Variable("price".into()),
+            DataAccess::Variable("secret".into()),
+        ];
+        let report = AnalysisResult {
+            inputs: requested.clone(),
+            writes: requested,
+            ..Default::default()
+        };
+        let plan = StateController.prepare(&session, &report).unwrap();
+        assert_eq!(plan.policy, session.permissions);
+        assert_eq!(plan.projection.len(), 1);
+        assert_eq!(plan.projection["price"], b"10");
+
+        let mut result = ExecutionResult {
+            projection: [
+                ("price".into(), b"11".to_vec()),
+                ("secret".into(), b"untrusted overwrite".to_vec()),
+            ]
+            .into(),
+            ..Default::default()
+        };
+        assert!(
+            StateController
+                .validate_result(&session, &plan, &result)
+                .is_err()
+        );
+        result.projection.remove("secret");
+        let changes = StateController
+            .validate_result(&session, &plan, &result)
+            .unwrap();
+        let state = StateController.apply_changes(&session, changes).unwrap();
+        assert_eq!(state["price"], b"11");
+        assert_eq!(state["secret"], b"hidden");
+    }
+
+    #[tokio::test]
+    async fn file_access_requires_the_requested_mode_to_be_permitted() {
+        let mut session = SessionContext::default();
+        let read = FileRequest {
+            path: "prices.csv".into(),
+            mode: FileMode::Read,
+        };
+        let write = FileRequest {
+            path: read.path.clone(),
+            mode: FileMode::Write,
+        };
+        session.permissions.files.push(read.clone());
+        let report = AnalysisResult {
+            files: vec![read.clone(), write.clone()],
+            ..Default::default()
+        };
+        let policy = StateController.prepare(&session, &report).unwrap().policy;
+        assert_eq!(policy.files, session.permissions.files);
+        for (request, expected) in [(read, FileDecision::Allowed), (write, FileDecision::Denied)] {
+            let decision = StateController
+                .authorize_file(&policy, &request)
+                .await
+                .unwrap();
+            assert_eq!(decision, expected);
+        }
     }
 }

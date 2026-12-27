@@ -6,3 +6,4 @@ pub mod session_repository;
 pub mod session_state;
 pub mod state_changes;
 pub mod state_controller;
+mod verify_requirements;

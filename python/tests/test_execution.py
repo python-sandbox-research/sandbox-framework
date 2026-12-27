@@ -1,4 +1,5 @@
 import unittest
+from typing import get_args
 
 from sandbox_framework import (
     AccessPolicy,
@@ -10,6 +11,7 @@ from sandbox_framework import (
     IncompleteAnalysisError,
     Requirement,
     SessionContext,
+    ValueType,
     execute,
 )
 
@@ -69,15 +71,21 @@ class ExecutionTests(unittest.TestCase):
         reports = [
             AnalysisResult(runtime_id="unknown-build"),
             AnalysisResult(requirements=(Requirement("binding", "missing"),)),
-            AnalysisResult(
-                requirements=(Requirement("value_type", "price", "integer"),)
-            ),
             AnalysisResult(requirements=(Requirement("exportable", "total"),)),
         ]
         for report in reports:
             with self.subTest(report=report), self.assertRaises(PermissionError):
                 self.analysis = report
                 self.run_job(lambda job, plan: self.fail("unexpected execution"))
+
+    def test_declared_value_types_reach_the_controller(self):
+        for name in get_args(ValueType):
+            with self.subTest(name=name):
+                self.analysis = AnalysisResult(
+                    requirements=(Requirement("value_type", "price", name),)
+                )
+                with self.assertRaisesRegex(PermissionError, "Cannot verify type"):
+                    self.run_job(lambda job, plan: self.fail("unexpected execution"))
 
     def test_invalid_analysis_metadata_is_rejected(self):
         reports = [
@@ -100,11 +108,13 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.session.state["secret"], b"hidden")
 
     def test_failure_does_not_save_state(self):
-        failed = ExecutionResult(
-            exit_code=7, stderr="error", projection={"total": b"0"}
-        )
-        self.assertEqual(self.run_job(lambda job, plan: failed), failed)
-        self.assertNotIn("total", self.session.state)
+        for exit_code in (7, 124, 125):
+            with self.subTest(exit_code=exit_code):
+                failed = ExecutionResult(
+                    exit_code=exit_code, stderr="error", projection={"total": b"0"}
+                )
+                self.assertEqual(self.run_job(lambda job, plan: failed), failed)
+                self.assertNotIn("total", self.session.state)
 
     def test_python_exception_propagates(self):
         def executor(job, plan):

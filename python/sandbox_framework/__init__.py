@@ -17,7 +17,42 @@ GapKind = Literal[
     "unresolved_call",
     "budget_exceeded",
 ]
-ValueType = Literal["none", "bool", "integer", "float", "string", "bytes", "dictionary"]
+ValueType = Literal[
+    "none",
+    "bool",
+    "integer",
+    "int",
+    "float",
+    "complex",
+    "string",
+    "str",
+    "bytes",
+    "bytearray",
+    "memoryview",
+    "list",
+    "tuple",
+    "range",
+    "slice",
+    "dictionary",
+    "dict",
+    "frozendict",
+    "set",
+    "frozenset",
+    "enumerate",
+    "filter",
+    "map",
+    "reversed",
+    "zip",
+    "object",
+    "type",
+    "super",
+    "property",
+    "classmethod",
+    "staticmethod",
+    "ellipsis",
+    "not_implemented",
+    "sentinel",
+]
 
 
 @dataclass(frozen=True)
